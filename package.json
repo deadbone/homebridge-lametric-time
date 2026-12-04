@@ -2,7 +2,7 @@
   "name": "homebridge-lametric-time-messenger",
   "displayName": "LaMetric TIME",
   "type": "module",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "private": false,
   "description": "Homebridge plugin for local LaMetric TIME V2 notifications.",
   "author": "Thierry Lubrez",
@@ -48,13 +48,13 @@
   "dependencies": {},
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24.0.0",
-    "@vitest/coverage-v8": "^4.1.12",
-    "eslint": "^10.0.0",
-    "homebridge": "^2.5.0",
-    "rimraf": "^6.0.1",
-    "typescript": "^5.9.2",
-    "typescript-eslint": "^8.36.0",
-    "vitest": "^4.1.12"
+    "@types/node": "^24.19.4",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "homebridge": "^2.5.1",
+    "rimraf": "^6.1.4",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

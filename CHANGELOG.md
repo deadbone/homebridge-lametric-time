@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.20
+
+- Update development dependencies, including Homebridge 2.5.1, TypeScript 6, and Vitest 5.
+
 ## 0.1.19
 
 - Validate the plugin on Node.js 26 with Homebridge 2.5.0.
