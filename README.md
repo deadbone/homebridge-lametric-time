@@ -27,13 +27,12 @@ HTTPS on port `4343` can be configured, but the plugin does not disable TLS veri
 
 ### Compatibility
 
-- Homebridge: `^1.6.0 || ^2.0.0`
-- Node.js `^22.12.0 || ^24.0.0 || ^26.0.0`. Node.js 26 requires Homebridge 2.5.0 or later.
+- Check `engines` in [`package.json`](https://github.com/deadbone/homebridge-lametric-time/blob/main/package.json) for supported Homebridge and Node.js releases. Use a Node.js release supported by your Homebridge installation.
 - LaMetric: LaMetric TIME V2 / 2022+ devices only
 - Plugin type: dynamic platform
 - Module format: ESM
 
-Homebridge 2 compatibility is based on the official dynamic platform model and avoids deprecated callback characteristics by using `onGet` and `onSet`.
+Homebridge compatibility is based on the official dynamic platform model and avoids deprecated callback characteristics by using `onGet` and `onSet`.
 
 ### Installation
 
@@ -346,13 +345,12 @@ HTTPS sur le port `4343` peut être configuré, mais le plugin ne désactive pas
 
 ### Compatibilité
 
-- Homebridge : `^1.6.0 || ^2.0.0`
-- Node.js `^22.12.0 || ^24.0.0 || ^26.0.0`. Node.js 26 nécessite Homebridge 2.5.0 ou une version ultérieure.
+- Consultez `engines` dans [`package.json`](https://github.com/deadbone/homebridge-lametric-time/blob/main/package.json) pour connaître les versions de Homebridge et de Node.js prises en charge. Choisissez une version de Node.js compatible avec votre installation Homebridge.
 - LaMetric : appareils LaMetric TIME V2 / 2022+ uniquement
 - Type de plugin : plateforme dynamique
 - Format de module : ESM
 
-La compatibilité Homebridge 2 repose sur le modèle officiel de plateforme dynamique et évite les caractéristiques à callbacks dépréciées en utilisant `onGet` et `onSet`.
+La compatibilité Homebridge repose sur le modèle officiel de plateforme dynamique et évite les caractéristiques à callbacks dépréciées en utilisant `onGet` et `onSet`.
 
 ### Installation
 

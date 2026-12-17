@@ -2,103 +2,107 @@
 
 All notable changes to this project are documented in this file.
 
-## 0.1.21
+## 2026-12-17 — Package metadata and documentation
 
-- Update ESLint to 10.17.0, typescript-eslint to 8.76.0, @types/node to 24.19.5 and rimraf to 6.1.5.
+- Use the public alias for package authorship and copyright. Refer to the manifest for compatibility and to npm for releases.
 
-## 0.1.20
+## 2026-12-17 — Linting and build tools
 
-- Update development dependencies, including Homebridge 2.5.1, TypeScript 6, and Vitest 5.
+- Update ESLint, typescript-eslint, @types/node and rimraf.
 
-## 0.1.19
+## 2026-12-04 — Development dependencies
 
-- Validate the plugin on Node.js 26 with Homebridge 2.5.0.
+- Update development dependencies, including Homebridge, TypeScript and Vitest.
 
-## 0.1.18
+## 2026-11-21 — Node.js compatibility
+
+- Validate the expanded Node.js support range with Homebridge.
+
+## 2026-11-21 — License text
 
 ### Fixed
 
-- Include the full Apache-2.0 license in the npm package.
+- Include the full Apache License in the npm package.
 
-## 0.1.17
+## 2026-11-20 — Queue and device tests
 
 ### Tests
 
 - Cover pending notification replacement when the queue is full and clearing every device queue on shutdown.
 
-## 0.1.16
+## 2026-11-19 — Display state refresh
 
 ### Fixed
 
 - Read the LaMetric display state when Apple Home asks for it, so a wake outside the switch appears as on when opening Apple Home.
 - Account for the active UTC screensaver interval and fall back to the last known state if the device does not respond promptly.
 
-## 0.1.15
+## 2026-11-19 — Wake and restore
 
 ### Fixed
 
 - Wake the display by disabling the screensaver directly. Restore saved brightness, schedules and mode without re-enabling the screensaver.
 - Report the switch as on once the device confirms wake, even if a saved setting cannot be restored.
 
-## 0.1.14
+## 2026-11-19 — Screensaver schedule
 
 ### Fixed
 
-- Restore the LaMetric display without sending a time-based screensaver mode without both of its times, including for standby state saved by 0.1.13.
+- Restore the LaMetric display without sending a time-based screensaver mode without both of its times, including for standby state saved by earlier releases.
 - Restore brightness separately and include safe LaMetric validation details in display error logs.
 
-## 0.1.13
+## 2026-11-19 — Standby mode
 
 ### Fixed
 
 - Use the built-in LaMetric screensaver for the Apple Home display switch and restore the previous settings on wake.
 - Answer HomeKit reads from cached state and apply writes in the background to avoid slow or timed-out characteristic handlers.
-- Declare and test Node.js 26 support for Homebridge 2.5 and later.
+- Extend and test Node.js support with Homebridge.
 
-## 0.1.12
+## 2026-11-19 — Display switch
 
 ### Added
 
 - Added an optional HomeKit display switch for each LaMetric TIME, with brightness restoration after Homebridge restarts.
 
-## 0.1.11
+## 2026-11-07 — Test dependencies
 
 ### Security
 
 - Updated Vitest and its coverage provider to remove the vulnerable Tinypool development dependency (CVE-2026-104848 and CVE-2026-104849).
 
-## 0.1.10
+## 2026-11-07 — Installation and updates
 
 ### Changed
 
 - Clarified how to install and update the plugin in Homebridge UI in English and French.
 
-## 0.1.9
+## 2026-07-27 — Plugin icon
 
 ### Changed
 
 - Updated the plugin icon shown on npm and Homebridge UI.
 
-## 0.1.8
+## 2026-07-27 — Release documentation
 
 ### Fixed
 
 - Removed hardcoded plugin release numbers from the README.
 
-## 0.1.4
+## Connection test switches
 
 ### Added
 
 - Added optional per-device HomeKit connection test switches.
 - Documented remaining improvement ideas in the README TODO section.
 
-## 0.1.3
+## 2026-07-17 — Homebridge dependencies
 
 ### Fixed
 
 - Removed `homebridge` from `peerDependencies` to satisfy Homebridge verified-plugin dependency checks. `homebridge` remains only in `devDependencies`.
 
-## 0.1.2
+## 2026-07-17 — Scoped migration
 
 ### Changed
 
@@ -106,7 +110,7 @@ All notable changes to this project are documented in this file.
 - Stabilized the HomeKit accessory UUID namespace so a future scoped package can keep the same accessory UUIDs.
 - Documented the Homebridge scoped plugin migration path.
 
-## 0.1.1
+## 2026-07-15 — Release history
 
 Maintenance release.
 
@@ -116,7 +120,7 @@ Maintenance release.
 - Included `CHANGELOG.md` in the npm package.
 - Updated package verification so `CHANGELOG.md` is required in the npm archive.
 
-## 0.1.0
+## 2026-07-14 — First stable release
 
 Stable release of `homebridge-lametric-time-messenger`.
 
@@ -145,12 +149,12 @@ Stable release of `homebridge-lametric-time-messenger`.
 - Original plugin icon asset included in the npm package and README.
 - Bilingual README: English first, then French.
 - Bilingual GitHub wiki documentation: English first, then French.
-- GitHub release `v0.1.0`.
+- First stable GitHub release.
 
 ### Changed
 
 - Renamed the npm package to `homebridge-lametric-time-messenger` so it follows Homebridge plugin naming expectations.
-- Promoted the package from alpha/beta releases to stable `0.1.0`.
+- Promoted the package from alpha/beta releases to stable.
 - Documented compatibility as LaMetric TIME V2 / 2022+ only.
 - Updated the Homebridge UI configuration wording to make the LaMetric TIME V2 requirement explicit.
 - Improved Homebridge UI array rendering by using the schema `form` layout expected by Homebridge UI.
@@ -176,61 +180,61 @@ Stable release of `homebridge-lametric-time-messenger`.
 - Host, header, text, and icon inputs are validated before use.
 - Queues are in memory only and are not persisted to disk.
 
-## 0.1.0-beta.4
+## Homebridge package name
 
 - Renamed package and Homebridge plugin identifier to `homebridge-lametric-time-messenger`.
 - Updated README, tests, and wiki references to the final Homebridge-compatible package name.
 
-## 0.1.0-beta.3
+## Messenger package name
 
 - Renamed the package to `lametric-time-messenger`.
 - Updated README installation instructions and Homebridge plugin identifier.
 
-## 0.1.0-beta.2
+## Clock compatibility
 
 - Documented LaMetric TIME V2 / 2022+ compatibility.
 - Marked first-generation LaMetric TIME devices as unsupported.
 - Updated Homebridge UI wording for device configuration.
 
-## 0.1.0-beta.1
+## Beta update
 
 - Bumped beta version after the initial beta promotion.
 
-## 0.1.0-beta.0
+## First beta
 
 - Promoted the plugin from alpha to beta.
 - Updated package and README release wording from alpha to beta.
 
-## 0.1.0-alpha.5
+## Test notification priority
 
 - Updated global test notifications to use `critical` priority.
 - Added documentation for LaMetric devices that only accept `critical` notifications in restrictive modes.
 - Added tests for connection-test priority behavior.
 
-## 0.1.0-alpha.4
+## HTTP diagnostics
 
 - Improved LaMetric HTTP 400 error diagnostics by including the device response body.
 - Omitted `icon_type` when the icon type is configured as `none`.
 - Added tests for LaMetric error details and payload generation.
 
-## 0.1.0-alpha.3
+## Configuration form
 
 - Fixed Homebridge UI configuration form rendering by switching to the supported schema `form` layout.
 - Made nested arrays usable for devices, messages, target device IDs, and frames.
 
-## 0.1.0-alpha.2
+## Initial icon
 
 - Added original plugin icon asset.
 - Included icon asset in npm packaging checks.
 - Updated README to display the plugin icon.
 
-## 0.1.0-alpha.1
+## Alpha publication
 
 - Prepared npm alpha publication.
 - Renamed the original package to avoid an existing npm package name conflict.
 - Added package verification checks before publish.
 
-## 0.1.0-alpha.0
+## Initial platform
 
 - Initial alpha release.
 - Initial dynamic platform implementation.
