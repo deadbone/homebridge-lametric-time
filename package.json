@@ -2,7 +2,7 @@
   "name": "homebridge-lametric-time-messenger",
   "displayName": "LaMetric TIME",
   "type": "module",
-  "version": "0.1.22",
+  "version": "0.1.23",
   "private": false,
   "description": "Homebridge plugin for local LaMetric TIME V2 notifications.",
   "author": "deadbone",
@@ -17,6 +17,7 @@
   },
   "keywords": [
     "homebridge-plugin",
+    "supports-hap",
     "homebridge",
     "lametric",
     "lametric-time",
