@@ -1,5 +1,5 @@
 import type { API, DynamicPlatformPlugin, Logging, PlatformAccessory, PlatformConfig } from 'homebridge';
-import { ConfigValidationError, normalizeConfig } from './config/validation.js';
+import { readConfig } from './config/validation.js';
 import type { NormalizedDeviceConfig, NormalizedMessageConfig, NormalizedPlatformConfig } from './config/types.js';
 import { LaMetricClient } from './lametric/client.js';
 import { NotificationBuilder } from './lametric/notification-builder.js';
@@ -33,13 +33,10 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
     public readonly config: PlatformConfig,
     public readonly api: API,
   ) {
-    try {
-      this.configData = normalizeConfig(config);
-    } catch (error) {
-      if (error instanceof ConfigValidationError) {
-        log.error(error.message);
-      }
-      throw error;
+    const { config: normalized, issues } = readConfig(config);
+    this.configData = normalized;
+    for (const issue of issues) {
+      log.error('Invalid LaMetricTime configuration: %s', issue);
     }
     this.logger = new PluginLogger(log, this.configData.debug);
 
@@ -50,7 +47,7 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
     }
 
     this.api.on('didFinishLaunching', () => {
-      this.registerConfiguredAccessories();
+      this.registerConfiguredAccessories(issues.length === 0);
     });
     this.api.on('shutdown', () => {
       this.queueManager.stopAll();
@@ -82,10 +79,7 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
       }
 
       const payload = this.builder.build(message, { name: message.name, value: message.value }, { includeSound: silentHoursPolicy !== 'mute' });
-      const queue = this.queueManager.getQueue(device.id, {
-        maxSize: this.configData.maxQueueSize,
-        duplicateStrategy: this.configData.duplicateStrategy,
-      });
+      const queue = this.getDeviceQueue(device);
       const accepted = queue.enqueue({
         key: message.id,
         label: message.name,
@@ -145,10 +139,7 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
       return { queued: 0, targets: 1 };
     }
 
-    const queue = this.queueManager.getQueue(device.id, {
-      maxSize: this.configData.maxQueueSize,
-      duplicateStrategy: this.configData.duplicateStrategy,
-    });
+    const queue = this.getDeviceQueue(device);
     const accepted = queue.enqueue({
       key: `connection-test:${device.id}`,
       label: `Connection Test ${device.name}`,
@@ -179,7 +170,7 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
     return { queued: accepted ? 1 : 0, targets: 1 };
   }
 
-  private registerConfiguredAccessories(): void {
+  private registerConfiguredAccessories(pruneCache: boolean): void {
     const expectedUUIDs = new Set<string>();
 
     for (const message of this.configData.messages.filter((item) => item.exposeSwitch)) {
@@ -209,6 +200,11 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
       }
     }
 
+    // A typo in an ID can make even an unrelated cached UUID look obsolete.
+    if (!pruneCache) {
+      this.logger.warn('Keeping cached accessories until the configuration is valid.');
+      return;
+    }
     for (const [uuid, accessory] of this.accessories) {
       if (!expectedUUIDs.has(uuid)) {
         this.logger.info('Removing stale accessory from cache: %s', accessory.displayName);
@@ -276,6 +272,16 @@ export class LaMetricTimePlatform implements DynamicPlatformPlugin {
       this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
       this.accessories.set(uuid, accessory);
     }
+  }
+
+  private getDeviceQueue(device: NormalizedDeviceConfig) {
+    return this.queueManager.getQueue(device.id, {
+      maxSize: this.configData.maxQueueSize,
+      duplicateStrategy: this.configData.duplicateStrategy,
+      onRejected: (label, reason) => {
+        this.logger.info('[%s] Notification skipped for %s: %s', label, device.name, reason);
+      },
+    });
   }
 
   private getDevice(deviceId: string): NormalizedDeviceConfig | undefined {

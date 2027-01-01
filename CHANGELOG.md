@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2027-01-01 — Configuration recovery and queue diagnostics
+
+- Log configuration errors and skip invalid devices and messages while other controls keep working. Defer cache cleanup until a valid startup.
+- Leave the port blank in Homebridge UI so HTTP uses 8080 and HTTPS uses 4343 unless a port is set.
+- Log the message, device and reason when a queue refuses a notification.
+
 ## 2027-01-01 — Homebridge transport metadata
 
 - Add the `supports-hap` npm keyword so Homebridge can identify the plugin's HomeKit transport. Runtime behavior and configuration are unchanged.

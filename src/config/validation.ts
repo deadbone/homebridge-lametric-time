@@ -1,6 +1,7 @@
 import type {
   LaMetricDeviceConfig,
   LaMetricMessageConfig,
+  LaMetricPlatformConfig,
   MessageFrameConfig,
   NormalizedDeviceConfig,
   NormalizedMessageConfig,
@@ -32,30 +33,34 @@ export function normalizeConfig(input: unknown): NormalizedPlatformConfig {
   if (!isRecord(input)) {
     return EMPTY_CONFIG;
   }
+  const { config, issues } = readConfig(input);
+  if (issues.length > 0) {
+    throw new ConfigValidationError(issues);
+  }
+  return config;
+}
 
-  const config = input;
-  if (config.platform !== 'LaMetricTime') {
-    throw new ConfigValidationError(['platform must be LaMetricTime']);
+export function readConfig(input: unknown): { config: NormalizedPlatformConfig; issues: string[] } {
+  if (!isRecord(input) || input.platform !== 'LaMetricTime') {
+    return { config: EMPTY_CONFIG, issues: ['platform must be LaMetricTime'] };
   }
 
+  const config: LaMetricPlatformConfig = { ...input, platform: input.platform };
   const issues: string[] = [];
   const debug = optionalBoolean(config.debug, DEFAULTS.debug, 'debug', issues);
   const testSwitch = optionalBoolean(config.testSwitch, DEFAULTS.testSwitch, 'testSwitch', issues);
   const queueStrategy = optionalQueueStrategy(config.queueStrategy, issues);
   const duplicateStrategy = optionalDuplicateStrategy(config.duplicateStrategy, issues);
-  const globalSilentHours = normalizeSilentHours((config.silentHours ?? []) as readonly SilentHoursConfig[], 'silentHours', issues);
-  const devices = normalizeDevices((config.devices ?? []) as readonly LaMetricDeviceConfig[], globalSilentHours, issues);
+  const { silentHours = [], devices: rawDevices = [], messages: rawMessages = [] } = config;
+  const globalSilentHours = normalizeSilentHours(silentHours, 'silentHours', issues);
+  const devices = normalizeDevices(rawDevices, globalSilentHours, issues);
   const deviceIds = new Set(devices.map((device) => device.id));
-  const messages = normalizeMessages((config.messages ?? []) as readonly LaMetricMessageConfig[], deviceIds, issues);
-  const name = typeof config.name === 'string' ? cleanRequiredString(config.name, 'name', issues) || DEFAULTS.platformName : DEFAULTS.platformName;
-  const maxQueueSize = boundedInteger(config.maxQueueSize as number | undefined, DEFAULTS.maxQueueSize, 1, 500, 'maxQueueSize', issues);
-  const globalDelayMs = boundedInteger(config.globalDelayMs as number | undefined, DEFAULTS.globalDelayMs, 0, 60000, 'globalDelayMs', issues);
+  const messages = normalizeMessages(rawMessages, deviceIds, issues);
+  const name = config.name === undefined ? DEFAULTS.platformName : cleanRequiredString(config.name, 'name', issues) || DEFAULTS.platformName;
+  const maxQueueSize = boundedInteger(config.maxQueueSize, DEFAULTS.maxQueueSize, 1, 500, 'maxQueueSize', issues);
+  const globalDelayMs = boundedInteger(config.globalDelayMs, DEFAULTS.globalDelayMs, 0, 60000, 'globalDelayMs', issues);
 
-  if (issues.length > 0) {
-    throw new ConfigValidationError(issues);
-  }
-
-  return {
+  const normalized: NormalizedPlatformConfig = {
     platform: 'LaMetricTime',
     name,
     debug,
@@ -67,6 +72,34 @@ export function normalizeConfig(input: unknown): NormalizedPlatformConfig {
     devices,
     messages,
   };
+  return { config: normalized, issues };
+}
+
+// A malformed row only invalidates its parent, never a sibling row.
+function validRows<T, R>(
+  rows: readonly T[],
+  label: string,
+  issues: string[],
+  normalize: (row: T, path: string, index: number) => R,
+): R[] {
+  if (!Array.isArray(rows)) {
+    issues.push(`${label} must be an array`);
+    return [];
+  }
+  const valid: R[] = [];
+  rows.forEach((row, index) => {
+    const path = `${label}[${index}]`;
+    if (!isRecord(row)) {
+      issues.push(`${path} must be an object`);
+      return;
+    }
+    const before = issues.length;
+    const value = normalize(row as T, path, index);
+    if (issues.length === before) {
+      valid.push(value);
+    }
+  });
+  return valid;
 }
 
 function optionalBoolean(value: unknown, fallback: boolean, label: string, issues: string[]): boolean {
@@ -102,13 +135,7 @@ function optionalDuplicateStrategy(value: unknown, issues: string[]): 'enqueue' 
 }
 
 function normalizeSilentHours(ranges: readonly SilentHoursConfig[], label: string, issues: string[]): readonly NormalizedSilentHoursConfig[] {
-  if (!Array.isArray(ranges)) {
-    issues.push(`${label} must be an array`);
-    return [];
-  }
-
-  return ranges.map((range, index) => {
-    const rangeLabel = `${label}[${index}]`;
+  return validRows(ranges, label, issues, (range, rangeLabel) => {
     const start = cleanTime(range.start, `${rangeLabel}.start`, issues);
     const end = cleanTime(range.end, `${rangeLabel}.end`, issues);
     const mode = range.mode ?? DEFAULTS.silentHoursMode;
@@ -135,19 +162,13 @@ function normalizeDevices(
   globalSilentHours: readonly NormalizedSilentHoursConfig[],
   issues: string[],
 ): readonly NormalizedDeviceConfig[] {
-  if (!Array.isArray(devices)) {
-    issues.push('devices must be an array');
-    return [];
-  }
-
   const ids = new Set<string>();
-  return devices.map((device, index) => {
-    const label = `devices[${index}]`;
+  return validRows(devices, 'devices', issues, (device, label): NormalizedDeviceConfig => {
+    const before = issues.length;
     const id = cleanId(device.id, `${label}.id`, issues);
     if (ids.has(id)) {
       issues.push(`${label}.id must be unique`);
     }
-    ids.add(id);
 
     const protocol = device.protocol === 'https' ? 'https' : 'http';
     if (device.protocol !== undefined && device.protocol !== 'http' && device.protocol !== 'https') {
@@ -155,15 +176,17 @@ function normalizeDevices(
     }
 
     const host = cleanRequiredString(device.host, `${label}.host`, issues);
-    try {
-      assertSafeHost(host);
-    } catch (error) {
-      issues.push(`${label}.host ${(error as Error).message}`);
+    if (host) {
+      try {
+        assertSafeHost(host);
+      } catch (error) {
+        issues.push(`${label}.${(error as Error).message}`);
+      }
     }
 
     const apiKey = cleanRequiredString(device.apiKey, `${label}.apiKey`, issues);
 
-    return {
+    const normalized: NormalizedDeviceConfig = {
       id,
       name: cleanRequiredString(device.name, `${label}.name`, issues),
       host,
@@ -178,8 +201,12 @@ function normalizeDevices(
       silentHours:
         device.silentHours === undefined
           ? globalSilentHours
-          : normalizeSilentHours(device.silentHours as readonly SilentHoursConfig[], `${label}.silentHours`, issues),
+          : normalizeSilentHours(device.silentHours, `${label}.silentHours`, issues),
     };
+    if (issues.length === before) {
+      ids.add(id);
+    }
+    return normalized;
   });
 }
 
@@ -188,30 +215,26 @@ function normalizeMessages(
   deviceIds: ReadonlySet<string>,
   issues: string[],
 ): readonly NormalizedMessageConfig[] {
-  if (!Array.isArray(messages)) {
-    issues.push('messages must be an array');
-    return [];
-  }
-
   const ids = new Set<string>();
-  return messages.map((message, index) => {
-    const label = `messages[${index}]`;
+  return validRows(messages, 'messages', issues, (message, label): NormalizedMessageConfig => {
+    const before = issues.length;
     const id = cleanId(message.id, `${label}.id`, issues);
     if (ids.has(id)) {
       issues.push(`${label}.id must be unique`);
     }
-    ids.add(id);
 
-    if (!Array.isArray(message.deviceIds) || message.deviceIds.length === 0) {
+    const targetDeviceIds = Array.isArray(message.deviceIds) ? [...message.deviceIds] : [];
+    if (targetDeviceIds.length === 0) {
       issues.push(`${label}.deviceIds must reference at least one device`);
     }
-    const targetDeviceIds = [...(message.deviceIds ?? [])].filter((deviceId) => {
+    targetDeviceIds.forEach((deviceId, index) => {
       if (!deviceIds.has(deviceId)) {
-        issues.push(`${label}.deviceIds references unknown device "${deviceId}"`);
-        return false;
+        issues.push(`${label}.deviceIds[${index}] references an unknown device`);
       }
-      return true;
     });
+    if (message.value !== undefined && typeof message.value !== 'string') {
+      issues.push(`${label}.value must be a string`);
+    }
 
     const priority = message.priority ?? DEFAULTS.priority;
     if (!PRIORITIES.has(priority)) {
@@ -229,7 +252,7 @@ function normalizeMessages(
       id,
       name: cleanRequiredString(message.name, `${label}.name`, issues),
       deviceIds: targetDeviceIds,
-      exposeSwitch: message.exposeSwitch ?? true,
+      exposeSwitch: optionalBoolean(message.exposeSwitch, true, `${label}.exposeSwitch`, issues),
       autoResetMs: boundedInteger(message.autoResetMs, DEFAULTS.autoResetMs, 100, 60000, `${label}.autoResetMs`, issues),
       cooldownMs: boundedInteger(message.cooldownMs, DEFAULTS.cooldownMs, 0, 86400000, `${label}.cooldownMs`, issues),
       priority,
@@ -241,6 +264,9 @@ function normalizeMessages(
     if (sound) {
       normalized.sound = sound;
     }
+    if (issues.length === before) {
+      ids.add(id);
+    }
     return normalized;
   });
 }
@@ -251,27 +277,32 @@ function normalizeFrames(frames: readonly MessageFrameConfig[], label: string, i
     return [];
   }
 
-  return [...frames]
-    .map((frame, index) => {
-      const text = normalizeLaMetricText(frame.text ?? '');
-      if (text.length === 0) {
-        issues.push(`${label}[${index}].text is required`);
-      }
-      const icon = frame.icon ?? '';
-      if (icon && !validateIcon(icon)) {
-        issues.push(`${label}[${index}].icon must be a LaMetric i/a icon id or a small PNG data URI`);
-      }
-      return {
-        text,
-        icon,
-        order: boundedInteger(frame.order, index, 0, 999, `${label}[${index}].order`, issues),
-      };
-    })
-    .sort((left, right) => left.order - right.order);
+  return validRows(frames, label, issues, (frame, path, index) => {
+    const text = typeof frame.text === 'string' ? normalizeLaMetricText(frame.text) : '';
+    if (text.length === 0) {
+      issues.push(`${path}.text is required`);
+    }
+    const icon = frame.icon ?? '';
+    if (typeof icon !== 'string' || (icon && !validateIcon(icon))) {
+      issues.push(`${path}.icon must be a LaMetric i/a icon id or a small PNG data URI`);
+    }
+    return {
+      text,
+      icon,
+      order: boundedInteger(frame.order, index, 0, 999, `${path}.order`, issues),
+    };
+  }).sort((left, right) => left.order - right.order);
 }
 
 function normalizeSound(sound: LaMetricMessageConfig['sound'], label: string, issues: string[]) {
-  if (!sound?.enabled) {
+  if (sound === undefined) {
+    return undefined;
+  }
+  if (typeof sound !== 'object' || sound === null || Array.isArray(sound)) {
+    issues.push(`${label} must be an object`);
+    return undefined;
+  }
+  if (!optionalBoolean(sound.enabled, false, `${label}.enabled`, issues)) {
     return undefined;
   }
   const category = sound.category ?? 'notifications';

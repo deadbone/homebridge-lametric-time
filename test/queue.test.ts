@@ -8,6 +8,23 @@ const payload: LaMetricNotificationPayload = {
 };
 
 describe('DeviceQueue', () => {
+  it('reports the reason for each rejected task without exposing its payload', () => {
+    const onRejected = vi.fn();
+    const queue = new DeviceQueue({ maxSize: 1, duplicateStrategy: 'drop', onRejected });
+    const task = { label: 'Alert', payload, cooldownMs: 0, run: async () => true };
+    for (const key of ['running', 'waiting', 'running', 'waiting', 'extra']) {
+      queue.enqueue({ ...task, key });
+    }
+    queue.stop();
+    queue.enqueue({ ...task, key: 'late' });
+    expect(onRejected.mock.calls).toEqual([
+      ['Alert', 'duplicate in progress'],
+      ['Alert', 'duplicate pending'],
+      ['Alert', 'queue full'],
+      ['Alert', 'queue stopped'],
+    ]);
+  });
+
   it('applies cooldown to a message', async () => {
     const run = vi.fn(async () => true);
     const queue = new DeviceQueue({ maxSize: 10, duplicateStrategy: 'enqueue' });

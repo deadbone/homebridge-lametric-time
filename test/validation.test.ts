@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { normalizeConfig } from '../src/config/validation.js';
+import { normalizeConfig, readConfig } from '../src/config/validation.js';
 
 describe('normalizeConfig', () => {
   const validConfig = {
@@ -8,6 +9,36 @@ describe('normalizeConfig', () => {
     devices: [{ id: 'salon', name: 'One', host: '192.168.1.2', apiKey: 'SECRET' }],
     messages: [{ id: 'm1', name: 'M1', deviceIds: ['salon'], frames: [{ text: 'Hello' }] }],
   };
+
+  it('leaves the UI port blank and honors protocol defaults and explicit ports', () => {
+    const schema = JSON.parse(readFileSync(new URL('../config.schema.json', import.meta.url), 'utf8'));
+    expect(schema.schema.properties.devices.items.properties.port).not.toHaveProperty('default');
+    const device = validConfig.devices[0];
+    const { devices } = normalizeConfig({
+      ...validConfig,
+      devices: [device, { ...device, id: 'secure', protocol: 'https' }, { ...device, id: 'custom', protocol: 'https', port: 8080 }],
+    });
+    expect(devices.map(item => item.port)).toEqual([8080, 4343, 8080]);
+  });
+
+  it('isolates malformed nested values and keeps the first valid row with each ID', () => {
+    const device = validConfig.devices[0];
+    const message = validConfig.messages[0];
+    const { config, issues } = readConfig({
+      ...validConfig,
+      maxQueueSize: -1,
+      devices: [null, { ...device, silentHours: [null] }, device, device],
+      messages: [
+        null, { ...message, deviceIds: {} }, { ...message, frames: [null] },
+        { ...message, frames: [{ text: 42 }] }, { ...message, sound: 'yes' }, message, message,
+      ],
+    });
+    expect(config.maxQueueSize).toBe(50);
+    expect(config.devices).toMatchObject([{ id: 'salon' }]);
+    expect(config.messages).toMatchObject([{ id: 'm1' }]);
+    expect(issues).toContain('devices[1].silentHours[0] must be an object');
+    expect(issues).toContain('messages[6].id must be unique');
+  });
 
   it('validates unique identifiers', () => {
     expect(() =>
