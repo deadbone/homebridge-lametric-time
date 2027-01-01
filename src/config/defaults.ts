@@ -31,7 +31,7 @@ export const DEFAULTS = {
   value: '',
   silentHoursEnabled: true,
   silentHoursMode: 'criticalOnly',
-} satisfies Record<string, boolean | number | string>;
+} as const satisfies Record<string, boolean | number | string>;
 
 export const EMPTY_CONFIG: NormalizedPlatformConfig = {
   platform: 'LaMetricTime',

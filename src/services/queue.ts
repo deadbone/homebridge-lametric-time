@@ -9,7 +9,10 @@ export interface QueueTask {
   readonly run: () => Promise<boolean>;
 }
 
+type RejectionReason = 'queue stopped' | 'cooldown active' | 'duplicate in progress' | 'duplicate pending' | 'queue full';
+
 export interface DeviceQueueOptions {
+  readonly onRejected?: (label: string, reason: RejectionReason) => void;
   readonly maxSize: number;
   readonly duplicateStrategy: QueueDuplicateStrategy;
 }
@@ -24,17 +27,24 @@ export class DeviceQueue {
   public constructor(private readonly options: DeviceQueueOptions) {}
 
   public enqueue(task: QueueTask): boolean {
-    if (this.stopped || this.isCoolingDown(task.key)) {
+    const reject = (reason: RejectionReason): false => {
+      this.options.onRejected?.(task.label, reason);
       return false;
+    };
+    if (this.stopped) {
+      return reject('queue stopped');
+    }
+    if (this.isCoolingDown(task.key)) {
+      return reject('cooldown active');
     }
 
     const duplicateIndex = this.queue.findIndex((queuedTask) => queuedTask.key === task.key);
     if (this.inFlightKeys.has(task.key) && this.options.duplicateStrategy === 'drop') {
-      return false;
+      return reject('duplicate in progress');
     }
     if (duplicateIndex >= 0) {
       if (this.options.duplicateStrategy === 'drop') {
-        return false;
+        return reject('duplicate pending');
       }
       if (this.options.duplicateStrategy === 'replace') {
         this.queue.splice(duplicateIndex, 1, task);
@@ -44,7 +54,7 @@ export class DeviceQueue {
     }
 
     if (this.queue.length >= this.options.maxSize) {
-      return false;
+      return reject('queue full');
     }
 
     this.queue.push(task);

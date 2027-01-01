@@ -75,6 +75,10 @@ The key is configured as a Homebridge UI password field and is never logged by t
 
 The plugin ships a `config.schema.json`, so Homebridge UI can render the configuration form without a custom UI.
 
+Enter a host name or IP address without a URL scheme. Leave the port blank for HTTP `8080` or HTTPS `4343`. An explicit port always wins. If the previous form saved `8080` for HTTPS, clear it to use `4343`.
+
+At startup, the log identifies invalid settings by field and array index. Homebridge keeps running with valid devices and messages. A single unknown or invalid target skips the entire message. The plugin keeps cached accessories until the next start with a valid configuration.
+
 Sections:
 
 - General settings: debug logging, queue size, duplicate behavior, global delay, optional test switch.
@@ -239,7 +243,7 @@ The plugin keeps in-memory queues per LaMetric device:
 - duplicates can be enqueued, dropped, or replaced;
 - failures are logged and the queue continues.
 
-Queues are not persisted. API keys and notification payloads are not written to log files by the plugin.
+When a queue rejects a notification, the log names the message and device and gives the reason (cooldown, duplicate in progress or pending, full or stopped queue). Queues are not persisted. API keys and notification payloads are not written to log files by the plugin.
 
 ### TODO
 
@@ -392,6 +396,10 @@ La clé est configurée dans Homebridge UI comme champ mot de passe et n’est j
 ### Configuration Homebridge UI
 
 Le plugin fournit un fichier `config.schema.json`, ce qui permet à Homebridge UI d’afficher le formulaire de configuration sans interface personnalisée.
+
+Saisissez un nom d’hôte ou une adresse IP sans préfixe d’URL. Laissez le port vide pour utiliser `8080` en HTTP ou `4343` en HTTPS. Un port explicite reste prioritaire. Si l’ancien formulaire a enregistré `8080` en HTTPS, effacez ce port pour utiliser `4343`.
+
+Au démarrage, le journal indique le champ et l’indice de chaque erreur. Homebridge continue de fonctionner avec les appareils et messages valides. Une seule cible inconnue ou invalide suffit à écarter le message entier. Le plugin conserve les accessoires en cache jusqu’au prochain démarrage avec une configuration valide.
 
 Sections :
 
@@ -556,7 +564,7 @@ Le plugin maintient des files en mémoire par appareil LaMetric :
 - les doublons peuvent être ajoutés, ignorés ou remplacés ;
 - les erreurs sont journalisées et la file continue.
 
-Les files ne sont pas persistées. Les clés API et les payloads de notification ne sont pas écrits dans les logs par le plugin.
+En cas de refus, le journal indique le message, l’appareil et le motif (délai entre deux envois, doublon en cours ou en attente, file pleine ou arrêtée). Les files ne sont pas persistées. Les clés API et les payloads de notification ne sont pas écrits dans les logs par le plugin.
 
 ### Dépannage
 

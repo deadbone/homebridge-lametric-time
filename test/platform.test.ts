@@ -3,6 +3,89 @@ import { LaMetricTimePlatform } from '../src/platform.js';
 import { createHomebridgeMocks, response } from './helpers.js';
 
 describe('LaMetricTimePlatform accessories', () => {
+  it('keeps working switches and preserves the cache when a host or target is invalid', () => {
+    const mocks = createHomebridgeMocks();
+    const settings = config();
+    const invalid = {
+      ...settings,
+      devices: [
+        { ...settings.devices[0], id: 'bad', host: 'http://192.168.1.50', connectionTestSwitch: true, displaySwitch: true },
+        ...settings.devices,
+      ],
+      messages: [
+        { ...settings.messages[0], id: 'offline', deviceIds: ['bad'] },
+        { ...settings.messages[0], id: 'typo', deviceIds: ['salon', 'unknown'] },
+        ...settings.messages,
+      ],
+    };
+    const platform = new LaMetricTimePlatform(mocks.log as never, invalid as never, mocks.api as never);
+    const cached = ['offline', 'typo', 'connection-test:bad', 'display:bad'].map((id) =>
+      new mocks.PlatformAccessory(id, `uuid:homebridge-lametric-time-messenger:${id}`),
+    );
+    for (const accessory of cached) {
+      platform.configureAccessory(accessory as never);
+    }
+    mocks.eventHandlers.get('didFinishLaunching')?.();
+
+    expect(platform.configData.devices.map(device => device.id)).toEqual(['salon']);
+    expect(mocks.registered).toMatchObject([{ displayName: 'Front Door Open' }]);
+    expect(mocks.unregistered).toEqual([]);
+    expect(mocks.updated).toEqual([]);
+    expect(mocks.log.error).toHaveBeenCalledTimes(3);
+    const errors = JSON.stringify(mocks.log.error.mock.calls);
+    expect(errors).toContain('devices[0].host');
+    expect(errors).toContain('messages[1].deviceIds[1]');
+    expect(errors).not.toContain('SECRET');
+
+    const restart = createHomebridgeMocks();
+    const fixed = new LaMetricTimePlatform(restart.log as never, config({
+      messages: [{ ...settings.messages[0], id: 'typo' }],
+    }) as never, restart.api as never);
+    for (const accessory of cached) {
+      fixed.configureAccessory(accessory as never);
+    }
+    restart.eventHandlers.get('didFinishLaunching')?.();
+    expect(restart.updated).toEqual([cached[1]]);
+    expect(restart.registered).toEqual([]);
+    expect(restart.unregistered).toEqual([cached[0], cached[2], cached[3]]);
+  });
+
+  it('survives malformed lists and retains cached accessories even if no entry is usable', () => {
+    const mocks = createHomebridgeMocks();
+    const platform = new LaMetricTimePlatform(mocks.log as never, config({ devices: null, messages: {} }) as never, mocks.api as never);
+    platform.configureAccessory(new mocks.PlatformAccessory('Saved', 'cached') as never);
+    mocks.eventHandlers.get('didFinishLaunching')?.();
+    expect(mocks.log.error).toHaveBeenCalledTimes(2);
+    expect(mocks.registered).toEqual([]);
+    expect(mocks.unregistered).toEqual([]);
+  });
+
+  it('logs the device and reason when a message is refused during cooldown', async () => {
+    const send = vi.fn(async () => response(200));
+    vi.stubGlobal('fetch', send);
+    try {
+      const mocks = createHomebridgeMocks();
+      const platform = new LaMetricTimePlatform(mocks.log as never, config() as never, mocks.api as never);
+      const [message] = platform.configData.messages;
+      if (!message) {
+        throw new Error('Missing test message');
+      }
+      const task = { ...message, cooldownMs: 60000 };
+      expect(await platform.dispatchMessage(task)).toEqual({ queued: 1, targets: 1 });
+      await vi.waitFor(() => expect(mocks.log.info).toHaveBeenCalledWith(
+        '[%s] Notification sent to %s', 'Front Door Open', 'LaMetric Salon',
+      ));
+      expect(await platform.dispatchMessage(task)).toEqual({ queued: 0, targets: 1 });
+      expect(mocks.log.info).toHaveBeenCalledWith(
+        '[%s] Notification skipped for %s: %s', 'Front Door Open', 'LaMetric Salon', 'cooldown active',
+      );
+      expect(send).toHaveBeenCalledOnce();
+      expect(JSON.stringify(mocks.log.info.mock.calls)).not.toMatch(/SECRET|Door open/u);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('restores cached accessories without duplicating them', () => {
     const mocks = createHomebridgeMocks();
     const platform = new LaMetricTimePlatform(mocks.log as never, config() as never, mocks.api as never);
