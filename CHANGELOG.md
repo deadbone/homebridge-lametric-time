@@ -110,7 +110,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- Removed `homebridge` from `peerDependencies` to satisfy Homebridge verified-plugin dependency checks. `homebridge` remains only in `devDependencies`.
+- Removed `homebridge` from `peerDependencies` to satisfy Homebridge dependency checks. `homebridge` remains only in `devDependencies`.
 
 ## 2026-07-17 — Scoped migration
 
